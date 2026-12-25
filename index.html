@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Remplissage du PetBank</title>
+<meta name="claude:search" content="Guide interactif pour remplir un distributeur de nourriture d'aquarium à 16 cases. La roue montre quoi mettre dans chaque case (granulés, pastille, perles ou vide), on touche une case une fois remplie, et un bouton Je recharge maintenant recalcule les jours et les heures à partir de n'importe quelle date. Roue noire et verte sur fond blanc. Planning de nourrissage, feeder, calendrier de repas des poissons.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11140f);--ink:light-dark(#141812,#f1f5ec);--soft:light-dark(#50584a,#b3bcaa);--line:light-dark(#d5dace,#363d31);--box:light-dark(#eef2e9,#1d221a);--go:light-dark(#256f06,#6fe02c);--ongo:light-dark(#ffffff,#0f1a08);--g:#ff9a3d;--p:#ff7ab0;--n:#5cd0f5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:auto;padding:20px max(16px,4vw) 48px}
+h1{font-size:32px;line-height:1.05;margin:0 0 4px}h2{font-size:21px;line-height:1.2;margin:0 0 10px}p{margin:0}
+button,input{font:600 16px Barlow,system-ui,sans-serif;color:inherit;min-height:44px}
+button{cursor:pointer;border:1px solid var(--line);background:none;border-radius:22px;padding:8px 16px}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.soft{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+.top{display:grid;gap:18px 40px}
+.wheel{width:100%;max-width:480px;display:block;margin:auto}
+.wheel text{font-family:Barlow,system-ui,sans-serif;text-anchor:middle}
+.cell{cursor:pointer}
+.main{width:100%;background:var(--go);color:var(--ongo);border-color:transparent;min-height:52px;font-size:18px;border-radius:26px}
+.seg{display:flex;border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;padding:8px 10px}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctl{display:grid;gap:14px;align-content:start}
+.next{font-size:19px;font-weight:600;line-height:1.3}
+@media(min-width:820px){.top{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}.wheel{grid-row:1/3}}
+</style>
+<section class="top">
+<div><h1>Remplir le PetBank</h1><p class="soft" id="when"></p></div>
+<svg class="wheel" id="wheel" viewBox="0 0 400 428" role="img" aria-label="Roue du distributeur, 16 cases"></svg>
+<div class="ctl">
+<p class="next" id="next" aria-live="polite"></p>
+<button class="main" id="reload">Je recharge maintenant</button>
+<button id="undo" hidden>Annuler, revenir au remplissage d'avant</button>
+<div class="seg" id="mode"><button data-v="week">Semaine</button><button data-v="away">Longue absence</button></div>
+<div><p class="soft" style="margin-bottom:6px">La roue tourne dans le sens</p>
+<div class="seg" id="dir"><button data-v="1">des aiguilles ↻</button><button data-v="-1">inverse ↺</button></div></div>
+</div></section>
+
+<style>
+.prep{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:30px 0}
+.prep div{background:var(--box);border-radius:14px;padding:12px}.prep b{display:block;font-size:26px;line-height:1.1;font-weight:700}
+.low{display:grid;gap:30px 40px}
+@media(min-width:820px){.low{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+ol{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:34px 30px minmax(0,1fr) 26px;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 2px;min-height:58px}
+.row>b{font-size:20px}.row small{display:block;font-size:14px;font-weight:500;color:var(--soft)}
+.row i{width:24px;height:24px;border:2px solid var(--soft);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:15px;line-height:1}
+.row[aria-pressed=true] i{background:var(--go);border-color:var(--go);color:var(--ongo)}
+.row:disabled{cursor:default;color:var(--soft)}.row:disabled i{visibility:hidden}.gone{opacity:.62}
+.set{background:var(--box);border-radius:16px;padding:16px;margin-bottom:24px}
+.set p{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.set p:last-child{border:0}
+.set b{white-space:nowrap}ul{margin:0;padding-left:20px}li+li{margin-top:6px}ol li+li{margin:0}
+#at{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;margin:6px 0 24px}
+</style>
+<section class="prep" id="prep"></section>
+<section class="low">
+<div><h2 id="count"></h2><ol id="list"></ol></div>
+<div>
+<h2>À régler sur l'appareil</h2><div class="set" id="set"></div>
+<h2><label for="at">Recharger à un autre moment</label></h2>
+<p class="soft">Choisissez la date et l'heure : tout se recale à partir du repas suivant.</p>
+<input type="datetime-local" id="at">
+<h2>À savoir</h2>
+<ul><li>La case au-dessus de la sortie reste toujours vide au remplissage.</li><li>Mains et cases bien sèches.</li><li>Le n° 15 est une réserve, si vous rechargez en retard.</li><li>Rien ne doit rester au fond le lendemain matin. Sinon, réduisez.</li></ul>
+</div></section>
+</main>
+<script>{
+const $=i=>document.getElementById(i),KEY='petbank1';
+const FOOD={g:{c:'#ff9a3d',t:'0,25 g de granulés'},p:{c:'#ff7ab0',t:'1 pastille Corydoras'},n:{c:'#5cd0f5',t:'6 perles Novo Prawn'},a:{c:'#ff9a3d',t:'0,2 g + 1 pastille'},v:{c:'#777',t:'Laisser vide'}};
+const EVE=['p','n','p','n','p','p'],TIMES={week:[[9,0],[21,15]],away:[[20,30]]};
+let s={mode:'week',dir:1,start:null,done:[],prev:null},sel=0;
+try{s={...s,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const add=(d,n,[h,m])=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,h,m);
+// les 15 repas qui suivent un moment donné
+function plan(from,mode){const T=TIMES[mode],out=[];let first=-1;
+  for(let d=0;out.length<15;d++)T.forEach((t,h)=>{const at=add(from,d,t);if(at<=from||out.length>14)return;
+    if(first<0)first=d;const day=d-first;
+    const f=mode==='away'?(out.length%2?'v':'a'):day===6?'v':h===0?'g':(EVE[day]||'p');
+    out.push({n:out.length+1,at,f})});
+  return out}
+const say=d=>{const w=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});return w+', '+d.getHours()+'\u00a0h'+(d.getMinutes()?'\u00a0'+String(d.getMinutes()).padStart(2,'0'):'')};
+const pt=(r,a)=>{a=a*Math.PI/180;return[(200+r*Math.cos(a)).toFixed(1),(200+r*Math.sin(a)).toFixed(1)]};
+const mark=(f,x,y,k=1)=>{const c=FOOD[f].c,o=(dx,dy,r)=>`<circle cx="${+x+dx*k}" cy="${+y+dy*k}" r="${r*k}" fill="${c}"/>`;
+  if(f==='g')return[[-7,-3],[0,-6],[7,-2],[-4,4],[4,5],[0,0]].map(p=>o(...p,2.4)).join('');
+  if(f==='n')return[[-7,-4],[0,-4],[7,-4],[-7,4],[0,4],[7,4]].map(p=>o(...p,3.1)).join('');
+  if(f==='p')return o(0,0,8.5)+`<circle cx="${x}" cy="${y}" r="${5.5*k}" fill="none" stroke="#a03362" stroke-width="${1.3*k}"/>`;
+  if(f==='a')return[[-9,-4],[-10,3],[-4,0]].map(p=>o(...p,2.3)).join('')+`<circle cx="${+x+5*k}" cy="${y}" r="${6.5*k}" fill="#ff7ab0"/>`;
+  return `<path d="M${x-5*k} ${y}h${10*k}" stroke="#8b9385" stroke-width="${2.4*k}" stroke-linecap="round"/>`};
+function draw(){
+  const now=new Date(),live=!!s.start,P=plan(live?new Date(s.start):now,s.mode),past=live?P.filter(e=>e.at<=now).length:0;
+  const todo=P.filter(e=>e.f!=='v'),full=todo.filter(e=>s.done.includes(e.n)).length,nx=P[past];
+  const cur=P[(sel||(todo.find(e=>e.n>past&&!s.done.includes(e.n))||nx||P[0]).n)-1];
+  $('when').textContent=live?'Rechargé '+say(new Date(s.start)):'Voici le remplissage si vous rechargez maintenant.';
+  const due=s.mode==='week'?P[14].at:add(P[14].at,1,[20,30]);
+  $('next').innerHTML=!live?`Premier repas : ${say(P[0].at)}<br><span class="soft">Touchez chaque case une fois remplie.</span>`:nx?`Prochain repas : n° ${nx.n}, ${say(nx.at)}<br><span class="soft">${s.mode==='week'&&past>13?'À recharger maintenant':'À recharger avant '+say(due)}</span>`:'Le distributeur est vide : rechargez-le.';
+  $('undo').hidden=!s.prev;
+  // roue : la case 0 est celle de la sortie, la roue avance d'une case par repas
+  let h='<circle cx="200" cy="200" r="197" fill="#23272a"/>';
+  for(let n=0;n<16;n++){const e=P[n-1],q=((n-past)%16+16)%16,a=90-s.dir*q*22.5,[x1,y1]=pt(192,a-10.6),[x2,y2]=pt(192,a+10.6),[x3,y3]=pt(122,a+10),[x4,y4]=pt(122,a-10),[tx,ty]=pt(177,a),[ix,iy]=pt(145,a);
+    const ok=e&&s.done.includes(n),gone=n<=past&&live&&n>0,on=e&&e.n===cur.n;
+    h+=`<g class="${e?'cell':''}" data-n="${n}"><path d="M${x1} ${y1}A192 192 0 0 1 ${x2} ${y2}L${x3} ${y3}A122 122 0 0 0 ${x4} ${y4}Z" fill="${ok&&!gone?'#2f7d0c':e&&e.f!=='v'?'#3b4247':'#2b3033'}" stroke="${on?'#fff':'none'}" stroke-width="3"/>`+
+      (e?`<text x="${tx}" y="${+ty+6}" font-size="17" font-weight="700" fill="${gone?'#8d958f':'#fff'}">${n}</text>${gone?'':mark(e.f,+ix,+iy)}`:(past?'':`<text x="${ix}" y="${+iy-2}" font-size="13" font-weight="600" fill="#cfd6ca">ne pas</text><text x="${ix}" y="${+iy+13}" font-size="13" font-weight="600" fill="#cfd6ca">remplir</text>`))+'</g>'}
+  const lines=FOOD[cur.f].t.split(/ (?=de |Cory|Novo|\+)/);
+  h+=`<path d="M170 397h60l-30 16z" fill="#58c51c"/><text x="200" y="427" font-size="15" font-weight="700" fill="currentColor">Sortie</text>
+  <circle cx="200" cy="200" r="112" fill="#0c0e0d" stroke="#58d81a" stroke-width="7"/><rect x="118" y="150" width="164" height="100" rx="6" fill="#c3cabd"/>
+  <text x="200" y="180" font-size="24" font-weight="700" fill="#151a12">N° ${cur.n}</text>
+  <text x="200" y="207" font-size="18" font-weight="700" fill="#151a12">${lines[0]}</text><text x="200" y="227" font-size="16" font-weight="600" fill="#151a12">${lines[1]||''}</text>
+  <text x="200" y="278" font-size="15" font-weight="600" fill="#fff">${cur.at.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}</text>
+  <text x="200" y="139" font-size="15" font-weight="600" fill="#fff">${full} sur ${todo.length} remplies</text>`;
+  $('wheel').innerHTML=h;
+  const c=f=>P.filter(e=>e.f===f).length,fr=v=>String(+v.toFixed(2)).replace('.',',');
+  const G=c('g')*.25+c('a')*.2;
+  $('prep').innerHTML=[[fr(G)+' g','de granulés, en '+(c('g')+c('a'))+' tas'],[c('p')+c('a'),'pastilles Corydoras'],[c('n')*6,'perles Novo Prawn']].map(([b,t])=>`<div><b>${b}</b>${t}</div>`).join('');
+  $('count').textContent=full===todo.length?'Tout est rempli':'Case par case';
+  $('list').innerHTML=P.map(e=>{const gone=live&&e.n<=past,ok=s.done.includes(e.n);return `<li><button class="row ${gone?'gone':''}" id="r${e.n}" data-n="${e.n}" aria-pressed="${ok}" ${e.f==='v'?'disabled':''}><b>${e.n}</b><svg viewBox="-13 -11 26 22" width="30" aria-hidden="true">${mark(e.f,0,0)}</svg><span>${FOOD[e.f].t}<small>${say(e.at)}${gone?', passé':e.n===15&&s.mode==='week'?', réserve':''}</small></span><i>${ok?'✓':''}</i></button></li>`}).join('');
+  $('set').innerHTML=(s.mode==='week'?[['Repas 1','9:00, 1 case'],['Repas 2','21:15, 1 case'],['Repas 3','désactivé']]:[['Repas 1','20:30, 1 case'],['Repas 2','désactivé'],['Repas 3','désactivé']]).map(([a,b])=>`<p>${a}<b>${b}</b></p>`).join('');
+  for(const id of['mode','dir'])for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset.v==s[id]);
+}
+const hit=n=>{const e=plan(s.start?new Date(s.start):new Date(),s.mode)[n-1];if(!e)return;sel=n;
+  if(e.f!=='v'){const was=s.done.includes(n);s.done=was?s.done.filter(x=>x!==n):[...s.done,n];if(!was)sel=0}save();draw()};
+const go=d=>{s.prev=s.start?{start:s.start,done:s.done,mode:s.mode}:null;s.start=d.getTime();s.done=[];sel=0;save();draw()};
+$('wheel').addEventListener('click',e=>{const g=e.target.closest('.cell');if(g)hit(+g.dataset.n)});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.row');if(b){hit(+b.dataset.n);$('r'+b.dataset.n).focus({preventScroll:true})}});
+$('reload').addEventListener('click',()=>go(new Date()));
+$('undo').addEventListener('click',()=>{if(s.prev){Object.assign(s,s.prev);s.prev=null;sel=0;save();draw()}});
+$('at').addEventListener('change',e=>{const d=new Date(e.target.value);if(!isNaN(d))go(d)});
+$('mode').addEventListener('click',e=>{const v=e.target.dataset.v;if(v&&v!==s.mode){s.mode=v;s.done=[];sel=0;save();draw()}});
+$('dir').addEventListener('click',e=>{const v=e.target.dataset.v;if(v){s.dir=+v;save();draw()}});
+draw();setInterval(draw,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+}</script></body></html>
